@@ -1,0 +1,11 @@
+{
+  "profile": "cli-worker",
+  "include": [],
+  "exclude": [
+    "11-data-access",
+    "12-database-design",
+    "16-messaging",
+    "17-background-jobs",
+    "25-devops"
+  ]
+}

@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Lens.App/Lens.App.csproj" />
+    <Project Path="src/Lens.Core/Lens.Core.csproj" />
+    <Project Path="src/Lens.Translation.Onnx/Lens.Translation.Onnx.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Lens.Core.Tests/Lens.Core.Tests.csproj" />
+  </Folder>
+</Solution>
