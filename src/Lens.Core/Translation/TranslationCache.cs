@@ -53,7 +53,12 @@ public sealed class TranslationCache
         }
     }
 
-    public static async Task<TranslationCache> LoadAsync(string filePath, CancellationToken cancellationToken)
+    /// <param name="migrateKey">
+    /// Applied to every key read from disk, so a cache written with an older key format keeps working.
+    /// When any key changes, the cache is marked dirty and the file is rewritten on the next save.
+    /// </param>
+    public static async Task<TranslationCache> LoadAsync(
+        string filePath, CancellationToken cancellationToken, Func<string, string>? migrateKey = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(filePath);
 
@@ -80,12 +85,21 @@ public sealed class TranslationCache
         }
 
         var entries = NewDictionary();
+        var migrated = false;
         foreach (var (key, value) in loaded ?? [])
         {
-            entries[key] = value;
+            var current = migrateKey?.Invoke(key) ?? key;
+            if (current.Length == 0)
+            {
+                migrated = true;
+                continue;
+            }
+
+            migrated |= !string.Equals(current, key, StringComparison.Ordinal);
+            entries[current] = value;
         }
 
-        return new TranslationCache(filePath, entries, recoveredFromCorruption: false);
+        return new TranslationCache(filePath, entries, recoveredFromCorruption: false) { _isDirty = migrated };
     }
 
     public bool TryGet(string cacheKey, out string translation)

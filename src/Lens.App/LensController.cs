@@ -6,6 +6,7 @@ using Lens.App.Profiles;
 using Lens.App.Settings;
 using Lens.Core.Detection;
 using Lens.Core.Pipeline;
+using Lens.Core.Text;
 using Lens.Core.Translation;
 
 namespace Lens.App;
@@ -31,6 +32,7 @@ internal sealed class LensController : IDisposable
     private readonly ITranslator _translator;
     private readonly OverlaySink _overlay;
     private readonly TimeProvider _time;
+    private readonly PollingPolicy _polling;
     private readonly SemaphoreSlim _lock = new(1, 1);
     private readonly CancellationTokenSource _stop = new();
 
@@ -41,6 +43,7 @@ internal sealed class LensController : IDisposable
     private TranslationError? _lastReportedError;
     private int _consecutiveTickFailures;
     private (TickOutcome Outcome, string? Text) _lastLogged;
+    private DateTimeOffset _lastDialogAt;
 
     public LensController(
         LensSettings settings,
@@ -63,6 +66,13 @@ internal sealed class LensController : IDisposable
         _overlay = overlay;
         _time = time;
         _lastCacheSave = time.GetUtcNow();
+        _polling = new PollingPolicy
+        {
+            Settling = TimeSpan.FromMilliseconds(settings.SettlingIntervalMs),
+            Active = TimeSpan.FromMilliseconds(settings.CaptureIntervalMs),
+            Idle = TimeSpan.FromMilliseconds(settings.IdleIntervalMs),
+        };
+        _polling.Validate();
     }
 
     /// <summary>Raised from the loop thread with a Turkish (title, message) for the tray.</summary>
@@ -151,7 +161,7 @@ internal sealed class LensController : IDisposable
 
     private async Task RunAsync(CancellationToken cancellationToken)
     {
-        using var timer = new PeriodicTimer(TimeSpan.FromMilliseconds(_settings.CaptureIntervalMs), _time);
+        using var timer = new PeriodicTimer(_polling.Active, _time);
         try
         {
             while (await timer.WaitForNextTickAsync(cancellationToken).ConfigureAwait(false))
@@ -159,8 +169,21 @@ internal sealed class LensController : IDisposable
                 await _lock.WaitAsync(cancellationToken).ConfigureAwait(false);
                 try
                 {
-                    await TickOnceAsync(cancellationToken).ConfigureAwait(false);
+                    var outcome = await TickOnceAsync(cancellationToken).ConfigureAwait(false);
                     _consecutiveTickFailures = 0;
+
+                    // Fast while a line settles, slow when nothing is being said (see PollingPolicy).
+                    var now = _time.GetUtcNow();
+                    if (outcome is { } seen && PollingPolicy.IsDialogActivity(seen))
+                    {
+                        _lastDialogAt = now;
+                    }
+
+                    var next = _polling.NextInterval(outcome, now - _lastDialogAt);
+                    if (timer.Period != next)
+                    {
+                        timer.Period = next;
+                    }
                 }
 #pragma warning disable CA1031 // One failed tick (OCR/capture glitch) must not stop the subtitles for good.
                 catch (Exception ex) when (ex is not OperationCanceledException)
@@ -184,11 +207,12 @@ internal sealed class LensController : IDisposable
         }
     }
 
-    private async Task TickOnceAsync(CancellationToken cancellationToken)
+    /// <summary>Runs one tick; returns its outcome, or null when paused or no game session is active.</summary>
+    private async Task<TickOutcome?> TickOnceAsync(CancellationToken cancellationToken)
     {
         if (_paused)
         {
-            return;
+            return null;
         }
 
         var foreground = _foreground.GetName();
@@ -201,7 +225,7 @@ internal sealed class LensController : IDisposable
 
         if (_session is null)
         {
-            return;
+            return null;
         }
 
         // Follow the game window: the capture region is derived from its client area every tick, so moving
@@ -231,6 +255,8 @@ internal sealed class LensController : IDisposable
         {
             await SaveCacheAsync(cancellationToken).ConfigureAwait(false);
         }
+
+        return result.Outcome;
     }
 
     private async Task SwitchToAsync(GameProfile profile, CancellationToken cancellationToken)
@@ -238,7 +264,9 @@ internal sealed class LensController : IDisposable
         await SaveCacheAsync(cancellationToken).ConfigureAwait(false);
 
         var cachePath = Path.Combine(LensPaths.CacheDirectory, LensPaths.SafeFileName(profile.ProcessName) + ".json");
-        var cache = await TranslationCache.LoadAsync(cachePath, cancellationToken).ConfigureAwait(false);
+        var cache = await TranslationCache
+            .LoadAsync(cachePath, cancellationToken, migrateKey: TextNormalizer.ToCacheKey)
+            .ConfigureAwait(false);
         if (cache.RecoveredFromCorruption)
         {
             _log.Warn("cache.corrupt_recovered", ("game", profile.ProcessName), ("path", cachePath));

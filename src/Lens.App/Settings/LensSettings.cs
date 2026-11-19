@@ -15,8 +15,14 @@ public sealed record HotkeySettings
 /// <summary>User settings from %APPDATA%\Lens\settings.json. Validated once at startup.</summary>
 public sealed record LensSettings
 {
-    /// <summary>How often the region is checked. Lower reacts faster; OCR still runs only when pixels change.</summary>
+    /// <summary>How often the region is checked while dialog is on screen or was recently.</summary>
     public int CaptureIntervalMs { get; init; } = 100;
+
+    /// <summary>Faster checks while a new line is settling, so it is confirmed sooner.</summary>
+    public int SettlingIntervalMs { get; init; } = 50;
+
+    /// <summary>Slower checks after a few seconds without dialog, to leave the CPU to the game.</summary>
+    public int IdleIntervalMs { get; init; } = 250;
 
     /// <summary>How long a line may stay "not yet final" before the stabilizer's fallback applies.</summary>
     public int MaxPendingMs { get; init; } = 1500;
@@ -36,8 +42,17 @@ public sealed record LensSettings
     /// <summary>Folder with the ONNX translation model; null means %APPDATA%\Lens\models\opus-mt-tc-big-en-tr.</summary>
     public string? ModelDirectory { get; init; }
 
-    /// <summary>CPU threads for translation. Keep it below the core count so the game keeps its share.</summary>
-    public int TranslatorThreads { get; init; } = 6;
+    /// <summary>
+    /// CPU threads for translation. Measured on a Ryzen 5 5500 with a game running (2026-11-18): with spinning
+    /// off, 2 threads are as fast as 6 (~138 ms/line) and use half the CPU time.
+    /// </summary>
+    public int TranslatorThreads { get; init; } = 2;
+
+    /// <summary>
+    /// Lets translation threads busy-wait between steps. Off by default: in the same measurement spinning made
+    /// translation slower (212 vs 138 ms/line) and burned ~10x the CPU time.
+    /// </summary>
+    public bool TranslatorSpinning { get; init; }
 
     public string FontFamily { get; init; } = "Segoe UI";
 
@@ -54,6 +69,16 @@ public sealed record LensSettings
         if (CaptureIntervalMs is < 50 or > 5000)
         {
             problems.Add($"{nameof(CaptureIntervalMs)} must be between 50 and 5000.");
+        }
+
+        if (SettlingIntervalMs < 20 || SettlingIntervalMs > CaptureIntervalMs)
+        {
+            problems.Add($"{nameof(SettlingIntervalMs)} must be between 20 and {nameof(CaptureIntervalMs)}.");
+        }
+
+        if (IdleIntervalMs < CaptureIntervalMs || IdleIntervalMs > 5000)
+        {
+            problems.Add($"{nameof(IdleIntervalMs)} must be between {nameof(CaptureIntervalMs)} and 5000.");
         }
 
         if (MaxPendingMs is < 100 or > 10000)

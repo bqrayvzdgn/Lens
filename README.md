@@ -77,19 +77,20 @@ her 100 ms: oyun önde mi? -> alt yazı bölgesini yakala -> pikseller değişti
 
 ## Performans
 
-Ryzen 5 5500 üzerinde ölçüldü (2026-11-18, oyun kapalıyken; oyun açıkken süreler artabilir):
+Ryzen 5 5500 üzerinde, oyun (NFS Heat) arka planda açıkken, 8 gerçek replikle ölçüldü (2026-11-18):
 
-| Ölçüm | Değer |
-| --- | --- |
-| Model yükleme (açılışta bir kez) | ~8,6 sn |
-| Kısa cümle ("ANA: Any news?"), 6 thread | ~230 ms |
-| Uzun cümle (~100 karakter), 6 thread | ~490–640 ms |
-| Aynı uzun cümleler, 4 thread | ~650–1000 ms |
-| Önbellekteki cümle | ~0 ms |
-| RAM (model yüklüyken) | ~1,3 GB |
+| Çeviri ayarı | Ortalama çeviri | Satır başına işlemci süresi |
+| --- | --- | --- |
+| 6 thread, spinning açık (eski varsayılan) | 212–219 ms | ~2100 ms |
+| 6 thread, spinning kapalı | 138 ms | ~400 ms |
+| **2 thread, spinning kapalı (varsayılan)** | **139 ms** | **~195 ms** |
+| 1 thread, spinning kapalı | 175 ms | ~154 ms |
 
-- `TranslatorThreads` (varsayılan 6): çeviri bu kadar thread kullanır. Diyalog sırasında FPS düşerse 4'e indir.
-- `CaptureIntervalMs` (varsayılan 100): yeni yazının ne kadar çabuk fark edileceği. OCR yalnızca pikseller değişince çalışır.
+Oyun içi bir oturumda (25 satır) ilk okumadan Türkçe metnin görünmesine kadar ortanca 757 ms ölçüldü: ~260 ms alt yazının soluklaşarak belirmesi, ~100 ms doğrulama, ~390 ms çeviri (eski ayarlarla). Model açılışta ~4–5 sn'de yüklenir, çalışırken ~1,4 GB RAM kullanır; önbellekteki satırlar anında gelir.
+
+- `TranslatorThreads` (varsayılan 2) ve `TranslatorSpinning` (varsayılan kapalı): yukarıdaki ölçüme göre seçildi.
+- Tarama aralığı duruma göre değişir: satır otururken `SettlingIntervalMs` (50), diyalog sırasında `CaptureIntervalMs` (100), birkaç saniyedir diyalog yoksa `IdleIntervalMs` (250), oyun önde değilken 500 ms.
+- Önbellek anahtarları boşluk ve tırnak/tire/üç nokta farklarını yok sayar; OCR aynı satırı "Aw, I dunno..." ve "Aw, Idunno..." diye okusa da tek kayıt kullanılır.
 - Log'daki `tick` satırları her aşamanın süresini yazar: `ocrMs`, `translateMs` ve `latencyMs` (yazı ilk okunduğundan Türkçe görünene kadar).
 
 Decoder kurgusu ölçümle seçildi: ilk adımda merged decoder'ın cache'siz dalı, sonraki adımlarda ayrı `decoder_with_past` modeli. Merged decoder'ın cache dalı bu makinede adım başına ~85 ms ile 3 kat daha yavaştı.

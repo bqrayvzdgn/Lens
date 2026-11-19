@@ -103,7 +103,12 @@ public sealed class MarianOnnxTranslator : ITranslator, IDisposable
         RequiredFiles.Where(file => !File.Exists(Path.Combine(modelDirectory, file))).ToArray();
 
     /// <exception cref="FileNotFoundException">A model file is missing.</exception>
-    public static MarianOnnxTranslator Load(string modelDirectory, int threads, int maxTextLength = 1500)
+    /// <param name="allowSpinning">
+    /// Whether ONNX Runtime worker threads busy-wait for the next piece of work. Spinning makes each decoder
+    /// step start sooner but keeps the threads burning CPU between steps, which a game running next to us pays for.
+    /// </param>
+    public static MarianOnnxTranslator Load(
+        string modelDirectory, int threads, int maxTextLength = 1500, bool allowSpinning = true)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(modelDirectory);
         ArgumentOutOfRangeException.ThrowIfLessThan(threads, 1);
@@ -132,6 +137,7 @@ public sealed class MarianOnnxTranslator : ITranslator, IDisposable
             ExecutionMode = ExecutionMode.ORT_SEQUENTIAL,
             GraphOptimizationLevel = GraphOptimizationLevel.ORT_ENABLE_ALL,
         };
+        options.AddSessionConfigEntry("session.intra_op.allow_spinning", allowSpinning ? "1" : "0");
 
         var sessions = new List<InferenceSession>(3);
         try

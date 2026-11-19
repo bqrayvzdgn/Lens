@@ -36,6 +36,34 @@ public class TextNormalizerTests
         Assert.Equal("ş", TextNormalizer.Normalize(decomposed));
     }
 
+    // Variants OCR produced for the same NFS Heat lines (2026-11-18 log).
+    [Theory]
+    [InlineData("Aw, I dunno...", "Aw, Idunno...")]
+    [InlineData("Let's go right here.", "Let's go righthere.")]
+    [InlineData("Throw a right.", "throw a right.")]
+    [InlineData("Don’t hold back…", "Don't hold back...")]
+    [InlineData("Good news – the League", "Good news - the League")]
+    public void ToCacheKey_OcrVariantsOfTheSameLine_ShareOneKey(string a, string b)
+    {
+        Assert.Equal(TextNormalizer.ToCacheKey(a), TextNormalizer.ToCacheKey(b));
+    }
+
+    [Theory]
+    [InlineData("Let's take a right.", "Let's take a left.")]
+    [InlineData("You can win this.", "You can't win this.")]
+    public void ToCacheKey_DifferentWords_GetDifferentKeys(string a, string b)
+    {
+        Assert.NotEqual(TextNormalizer.ToCacheKey(a), TextNormalizer.ToCacheKey(b));
+    }
+
+    [Fact]
+    public void ToCacheKey_AppliedTwice_IsIdempotent()
+    {
+        var once = TextNormalizer.ToCacheKey("Don’t hold back – push it…");
+
+        Assert.Equal(once, TextNormalizer.ToCacheKey(once));
+    }
+
     [Fact]
     public void ToCacheKey_UppercaseI_UsesInvariantCultureNotTurkish()
     {

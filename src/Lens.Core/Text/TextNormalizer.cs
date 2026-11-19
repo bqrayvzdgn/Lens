@@ -64,9 +64,43 @@ public static class TextNormalizer
     /// Cache keys are case-insensitive and must never depend on the current culture:
     /// under tr-TR, ToLower() maps 'I' to dotless 'ı' and would split the cache.
     /// </summary>
+    /// <remarks>
+    /// Keys also ignore whitespace and typographic variants, because OCR reads the same line as
+    /// "Aw, I dunno..." one time and "Aw, Idunno..." the next, or returns a curly quote for a straight one.
+    /// The key is idempotent: applying it to a key returns the same key.
+    /// </remarks>
     public static string ToCacheKey(string normalized)
     {
         ArgumentNullException.ThrowIfNull(normalized);
-        return normalized.ToLowerInvariant();
+
+        var builder = new StringBuilder(normalized.Length);
+        foreach (var ch in normalized)
+        {
+            if (char.IsWhiteSpace(ch))
+            {
+                continue;
+            }
+
+            switch (ch)
+            {
+                case '\u2018' or '\u2019' or '`' or '\u00B4':
+                    builder.Append('\'');
+                    break;
+                case '\u201C' or '\u201D':
+                    builder.Append('"');
+                    break;
+                case '\u2013' or '\u2014':
+                    builder.Append('-');
+                    break;
+                case '\u2026':
+                    builder.Append("...");
+                    break;
+                default:
+                    builder.Append(char.ToLowerInvariant(ch));
+                    break;
+            }
+        }
+
+        return builder.ToString();
     }
 }

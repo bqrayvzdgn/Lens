@@ -99,10 +99,11 @@ public partial class App : Application
 
         // Loading ~530 MB of model takes a few seconds; keep the UI thread free.
         var threads = _settings.TranslatorThreads;
+        var spinning = _settings.TranslatorSpinning;
         var loadTimer = Stopwatch.StartNew();
-        _onnx = await Task.Run(() => MarianOnnxTranslator.Load(modelDirectory, threads));
+        _onnx = await Task.Run(() => MarianOnnxTranslator.Load(modelDirectory, threads, allowSpinning: spinning));
         var warmUp = await _onnx.TranslateAsync("Hello there.", CancellationToken.None);
-        _log.Info("translator.loaded", ("model", modelDirectory), ("threads", threads),
+        _log.Info("translator.loaded", ("model", modelDirectory), ("threads", threads), ("spinning", spinning),
             ("loadMs", loadTimer.ElapsedMilliseconds), ("warmUpOk", warmUp.IsSuccess));
 
         var translator = new CircuitBreakingTranslator(_onnx, new CircuitBreakerOptions(), TimeProvider.System);
