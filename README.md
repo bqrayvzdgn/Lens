@@ -62,6 +62,7 @@ her 100 ms: oyun önde mi? -> alt yazı bölgesini yakala -> pikseller değişti
 - Overlay, `WDA_EXCLUDEFROMCAPTURE` ile ekran yakalamasından dışlanır. Böylece Lens altındaki oyun metnini görmeye devam eder ve kendi alt yazısını okumaz.
 - Türkçe alt yazı orijinal metnin tam yerine, onu örten ve yalnızca metin kadar olan bir kutuda, orijinalle aynı yazı boyutunda gösterilir. İngilizceyi görmek için Ctrl+Shift+F10.
 - Bölgedeki her yazı çevrilmez: tek kelimelik ya da çoğu büyük harf olan satırlar (plaka, HUD, menü) atlanır, "AD: ..." biçimindeki konuşma satırları tutulur.
+- Cümle gibi bitmeyen (. ! ? … ile bitmeyen ve "AD:" ile başlamayan) metin ve İngilizce olmayan harf içeren OCR okumaları çevrilmez; böylece garaj menüsü gibi yazılar ve bozuk okumalar ayıklanır. Alt yazılarında noktalama olmayan bir oyunda `settings.json` > `RequireSentenceEnd` değerini `false` yap.
 - Yatayda ortada olmayan satırlar da atlanır (menü ipuçları, yan paneller). Alt yazıları sola dayalı bir oyunda `settings.json` > `SubtitleCenterTolerance` değerini `0.5` yap (kontrol kapanır).
 - Yeni İngilizce metin belirince eski Türkçe alt yazı soluklaşır, yeni çeviri gelince yerini alır.
 - Kısa replikler için Türkçe metin, İngilizce kaybolsa bile okunacak kadar kalır: 1,2 sn + karakter başına 50 ms (en fazla 5 sn). Yeni replik gelince hemen yerini alır.

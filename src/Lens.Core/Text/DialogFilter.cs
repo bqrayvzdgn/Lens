@@ -45,6 +45,37 @@ public static partial class DialogFilter
         return lower > upper;
     }
 
+    /// <summary>
+    /// Final check on the combined, normalized dialog text before it may be translated.
+    /// Checked against every line Lens showed in NFS Heat (2026-11-18/19 logs):
+    /// <list type="bullet">
+    /// <item>Any non-ASCII letter rejects the reading. All 21 such readings were OCR garbage from text fading
+    /// in over the scene ("Welcome back! I know QlßCilåééåilftRéåSy to find."); none was real English dialog.</item>
+    /// <item>With <paramref name="requireSentenceEnd"/>, the text must end like a sentence (. ! ? …, optionally
+    /// followed by a closing quote) or start with a speaker name ("LUCAS: ..."). This drops garage-menu text
+    /// ("Unlocked at REP Level"), store banners and half-read lines ("Yep, they"). It also drops readings where
+    /// OCR turned a final "!" into "l" ("Keep goingl"); the clean reading that follows is accepted instead.
+    /// Turn it off for games whose subtitles have no punctuation.</item>
+    /// </list>
+    /// </summary>
+    public static bool IsPlausibleDialog(string normalizedText, bool requireSentenceEnd)
+    {
+        ArgumentNullException.ThrowIfNull(normalizedText);
+
+        if (normalizedText.Any(ch => char.IsLetter(ch) && ch > '\u007F'))
+        {
+            return false;
+        }
+
+        if (!requireSentenceEnd || SpeakerPrefix().IsMatch(normalizedText))
+        {
+            return true;
+        }
+
+        var end = normalizedText.TrimEnd('"', '\'', '”', '’', ')');
+        return end.Length > 0 && end[^1] is '.' or '!' or '?' or '…';
+    }
+
     /// <summary>Joins the dialog lines, in reading order, with their combined bounds and median height.</summary>
     public static RecognizedText Combine(IReadOnlyList<OcrLine> lines)
     {

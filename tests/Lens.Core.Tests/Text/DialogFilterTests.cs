@@ -48,6 +48,47 @@ public class DialogFilterTests
         Assert.Equal(30, result.LineHeight);
     }
 
+    // Real readings from NFS Heat (2026-11-18/19 logs).
+    [Theory]
+    [InlineData("Keep going.")]
+    [InlineData("You're not messing around, huh?!")]
+    [InlineData("Few years now. Used to be up in Aspen.")]
+    [InlineData("Aw, I dunno...")]
+    [InlineData("Eh, complicated…")]
+    [InlineData("He said \"run!\"")]
+    [InlineData("WAYNE: The track isn't far. Let's go.")]
+    [InlineData("LUCAS: Got it")]
+    public void IsPlausibleDialog_RealSubtitles_AreAccepted(string text)
+    {
+        Assert.True(DialogFilter.IsPlausibleDialog(text, requireSentenceEnd: true));
+    }
+
+    [Theory]
+    [InlineData("Unlocked at REP Level")]
+    [InlineData("Unlocked at REP Level Unlocked from High Heat Races")]
+    [InlineData("Linkup, Rank Up, Gear up in NFS Unbi")]
+    [InlineData("Yep, they")]
+    [InlineData("Keep goingl")]
+    public void IsPlausibleDialog_MenusAndHalfReadLines_AreRejected(string text)
+    {
+        Assert.False(DialogFilter.IsPlausibleDialog(text, requireSentenceEnd: true));
+    }
+
+    [Theory]
+    [InlineData("Welcome back! I know QlßCilåééåilftRéåSy to find.")]
+    [InlineData("Now get rid of thatÄaptop so they can't track us!")]
+    [InlineData("Yåu been workin' on that car, huh?")]
+    public void IsPlausibleDialog_OcrGarbageWithNonAsciiLetters_IsRejected(string text)
+    {
+        Assert.False(DialogFilter.IsPlausibleDialog(text, requireSentenceEnd: false));
+    }
+
+    [Fact]
+    public void IsPlausibleDialog_SentenceEndCheckOff_AcceptsUnpunctuatedSubtitle()
+    {
+        Assert.True(DialogFilter.IsPlausibleDialog("We ride at dawn", requireSentenceEnd: false));
+    }
+
     [Fact]
     public void Combine_MenuTooltipOffToTheSide_IsDropped()
     {

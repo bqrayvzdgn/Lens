@@ -219,6 +219,35 @@ public sealed class TranslationPipelineTests : IDisposable
     }
 
     [Fact]
+    public async Task TickAsync_GarageMenuText_IsNeverTranslated()
+    {
+        // NFS Heat garage: "Unlocked at REP Level" was translated or shown 18 times in one session.
+        _ocr.Text = "Unlocked at REP Level";
+
+        await TickWithNewPixels();
+        await TickWithNewPixels();
+        await TickWithNewPixels();
+
+        Assert.Equal(0, _translator.Calls);
+        Assert.False(_overlay.IsVisible);
+    }
+
+    [Fact]
+    public async Task TickAsync_ExclamationReadAsL_WaitsForCleanReading()
+    {
+        _ocr.Text = "Keep goingl";
+        await TickWithNewPixels();
+        await TickWithNewPixels();
+        Assert.Equal(0, _translator.Calls);
+
+        _ocr.Text = "Keep going.";
+        await TickWithNewPixels();
+        await Tick();
+
+        Assert.Equal("tr:Keep going.", _overlay.Shown);
+    }
+
+    [Fact]
     public async Task TickAsync_SingleBlankReadingWhileLineSettles_DoesNotLoseTheLine()
     {
         // NFS Heat: "And the bad?" / blank / "And the bad?" while the subtitle faded in.

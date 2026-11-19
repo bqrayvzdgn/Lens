@@ -35,6 +35,9 @@ public sealed record LensSettings
     /// <summary>Lines further than this (fraction of the capture width) from the centre are not subtitles. 0.5 = off.</summary>
     public double SubtitleCenterTolerance { get; init; } = 0.15;
 
+    /// <summary>Translate only text that ends like a sentence (or starts with "NAME:"). Off for games without punctuation.</summary>
+    public bool RequireSentenceEnd { get; init; } = true;
+
     public string OcrLanguage { get; init; } = "en-US";
 
     public bool OcrUpscale { get; init; } = true;

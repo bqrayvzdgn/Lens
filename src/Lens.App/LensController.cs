@@ -288,6 +288,7 @@ internal sealed class LensController : IDisposable
             {
                 SameTextSimilarity = _settings.SameTextSimilarity,
                 SubtitleCenterTolerance = _settings.SubtitleCenterTolerance,
+                RequireSentenceEnd = _settings.RequireSentenceEnd,
             },
             _time);
 

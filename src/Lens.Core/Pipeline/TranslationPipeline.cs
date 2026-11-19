@@ -67,6 +67,12 @@ public sealed record PipelineOptions
     public double SubtitleCenterTolerance { get; init; } = 0.15;
 
     /// <summary>
+    /// Only text that ends like a sentence (or starts with "NAME:") is translated; see
+    /// <see cref="DialogFilter.IsPlausibleDialog"/>. Turn off for games whose subtitles have no punctuation.
+    /// </summary>
+    public bool RequireSentenceEnd { get; init; } = true;
+
+    /// <summary>
     /// Short lines can be on screen for well under a second (NFS Heat: "And the bad?" for ~0.7 s), so the
     /// Turkish stays at least this long, plus <see cref="MinDisplayPerCharacter"/> per character of it,
     /// even after the English is gone. A new line replaces it immediately.
@@ -217,6 +223,13 @@ public sealed class TranslationPipeline
         var placement = recognized.Bounds is { } bounds
             ? new TextPlacement(bounds with { X = bounds.X + frame.OriginX, Y = bounds.Y + frame.OriginY }, recognized.LineHeight)
             : null;
+
+        // Menu text, half-read lines and OCR garbage count as "no dialog", so the clean reading is waited for.
+        if (!DialogFilter.IsPlausibleDialog(text, _options.RequireSentenceEnd))
+        {
+            text = string.Empty;
+            placement = null;
+        }
 
         if (text.Count(char.IsLetter) < TextStabilizer.MinTextLength)
         {
