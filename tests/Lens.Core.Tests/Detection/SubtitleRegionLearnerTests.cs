@@ -21,7 +21,7 @@ public class SubtitleRegionLearnerTests
 
         var region = sut.RegionFor(Client);
 
-        Assert.Equal(new PixelRect(192, 648, 1536, 400), region);
+        Assert.Equal(new PixelRect(38, 648, 1843, 400), region);
     }
 
     [Fact]
@@ -86,6 +86,6 @@ public class SubtitleRegionLearnerTests
 
         var region = sut.RegionFor(new PixelRect(100, 50, 1280, 720));
 
-        Assert.Equal(new PixelRect(228, 482, 1024, 267), region);
+        Assert.Equal(new PixelRect(125, 482, 1228, 267), region);
     }
 }

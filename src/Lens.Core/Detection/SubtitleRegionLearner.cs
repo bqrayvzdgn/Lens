@@ -10,18 +10,22 @@ public sealed record SubtitleBand(double Top, double Bottom)
 
 /// <summary>
 /// Finds where a game draws its subtitles, so the user never has to select a region.
-/// It starts with a wide search area in the lower middle of the game window (where almost every game
-/// puts subtitles, away from corner HUD like minimaps and speedometers), records where dialog lines are
-/// found, and narrows the capture to that band — less OCR work and less world text picked up.
-/// If the band sees no dialog for a long time, it forgets it and searches wide again.
+/// It starts with a wide search area in the lower part of the game window (where almost every game
+/// puts subtitles), records where dialog lines are found, and narrows the capture to that band — less OCR
+/// work and less world text picked up. If the band sees no dialog for a long time, it forgets it and
+/// searches wide again.
 /// </summary>
 public sealed class SubtitleRegionLearner
 {
-    /// <summary>Search area, as fractions of the client area.</summary>
+    /// <summary>
+    /// Search area, as fractions of the client area. Nearly the full width: GTA Vice City's long subtitle lines
+    /// span almost the whole screen and lost their first words with a 10% margin ("ke my head out of the gutter").
+    /// Corner HUD such as minimaps and speedometers is kept out by the centre and dialog filters instead.
+    /// </summary>
     public const double SearchTop = 0.60;
     public const double SearchBottom = 0.97;
-    public const double SearchLeft = 0.10;
-    public const double SearchRight = 0.90;
+    public const double SearchLeft = 0.02;
+    public const double SearchRight = 0.98;
 
     /// <summary>Dialog lines needed before narrowing to a band.</summary>
     public const int HitsToLearn = 2;
